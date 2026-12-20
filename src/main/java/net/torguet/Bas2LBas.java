@@ -72,7 +72,6 @@ public class Bas2LBas {
 
     public char processOptionalWhiteSpace(StringBuffer bufPtr, LineData lineData)
     {
-
         while (true)
         {
             char car = lineData.getCurrentChar();
@@ -89,7 +88,6 @@ public class Bas2LBas {
             }
             else
             {
-                //ligne++;
                 return car;
             }
         }
