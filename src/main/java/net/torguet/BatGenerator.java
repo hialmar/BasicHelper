@@ -20,7 +20,19 @@ SET OSDKCOMP=-O1
 SET OSDKADDR=$600
 SET OSDKNAME=%s
 SET OSDKTAPNAME=%s
-SET OSDKFILE=%s
+SET OSDKFILE=%s t4_team sedoric_io
+""";
+
+    static String configFormatCompressed = """
+@ECHO OFF
+
+::
+:: Set the build parameters
+::
+SET OSDKADDR=$5200
+SET OSDKNAME=p%s
+SET OSDKTAPNAME=p%s
+SET OSDKFILE=p%s
 """;
 
     static String buildFormat = """
@@ -30,6 +42,19 @@ CALL osdk_config_%s.bat
 CALL %%OSDK%%\\bin\\make.bat %%OSDKFILE%%
 %%OSDK%%\\bin\\MemMap.exe -s30 build\\symbols build\\%s.htm %%OSDKNAME%% %%OSDK%%\\documentation\\documentation.css
 Copy BUILD\\symbols BUILD\\symbols_%s
+
+::Goto GestionSymbols
+
+:P%s
+CALL osdk_config_%s.bat
+CALL %%OSDK%%\\bin\\make.bat %%OSDKFILE%%
+CALL %%OSDK%%\\bin\\FilePack.exe -p0 BUILD\\final.out Compressed\\%s.comp
+CALL %%OSDK%%\\bin\\bin2txt.exe -s1 -f2 Compressed\\%s.comp Compressed\\c%s.s dta_map
+Type pbase.s Compressed\\c%s.s > p%s.s
+CALL osdk_config_p%s.bat
+CALL %%OSDK%%\\bin\\make.bat %%OSDKFILE%%
+%%OSDK%%\\bin\\MemMap.exe -s30 build\\symbols build\\map_p%s.htm %%OSDKNAME%% %%OSDK%%\\documentation\\documentation.css
+Copy BUILD\\symbols BUILD\\symbols_p%s
 
 ::Goto GestionSymbols
             """;
@@ -105,6 +130,12 @@ IF "%OSDK%"=="" GOTO ErCfg
                             } catch (IOException e) {
                                 throw new RuntimeException(e);
                             }
+                            String configCompressed = String.format(configFormatCompressed, name, name, name);
+                            try {
+                                Files.writeString(Path.of("osdk_config_p"+name+".bat"), configCompressed, StandardOpenOption.CREATE);
+                            } catch (IOException e) {
+                                throw new RuntimeException(e);
+                            }
                         }
                     });
         }
@@ -113,7 +144,7 @@ IF "%OSDK%"=="" GOTO ErCfg
         StringBuilder listOfBuiltFiles = new StringBuilder();
 
         for(String name : names) {
-            String build = String.format(buildFormat, name, name, name, name);
+            String build = String.format(buildFormat, name, name, name, name, name, name, name, name, name, name, name, name, name, name);
             Files.writeString(Path.of("osdk_build.bat"), build, StandardOpenOption.APPEND);
             listOfBuiltFiles.append("BUILD\\").append(name).append(".tap ");
         }
