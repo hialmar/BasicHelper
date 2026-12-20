@@ -15,6 +15,10 @@ public class AsmFile {
     private final HashMap<String, MultiLineData> multiLineDataHashMap = new HashMap<>();
     private final HashMap<String, LabelDescriptor> labelDescriptorHashMap = new HashMap<>();
 
+    private final HashMap<String,String> variables = new HashMap<>();
+
+    private List<String> allLines;
+
     public AsmFile(String fileName) {
         this.fileName = fileName;
     }
@@ -33,6 +37,14 @@ public class AsmFile {
 
     public HashMap<String, LabelDescriptor> getLabelDescriptorHashMap() {
         return labelDescriptorHashMap;
+    }
+
+    public HashMap<String, String> getVariables() {
+        return variables;
+    }
+
+    public List<String> getAllLines() {
+        return allLines;
     }
 
     @Override
@@ -181,5 +193,100 @@ public class AsmFile {
 
     public LabelDescriptor getLabelDescriptor(String label) {
         return labelDescriptorHashMap.get(label);
+    }
+
+
+    public void processVariables() throws IOException {
+        allLines = Files.readAllLines(Path.of(fileName));
+
+        int i = 0;
+        String prevLine = allLines.get(i);
+        String line = allLines.get(i+1);
+        while(i < allLines.size()) {
+            int dsb = line.indexOf(".dsb");
+            if (dsb > 0) {
+                String variable = line.substring(0, dsb);
+                variable = variable.strip();
+
+                int dollar = prevLine.indexOf('$');
+                if (dollar>0) {
+                    String value = prevLine.substring(dollar);
+                    int space = value.indexOf(' ');
+                    if (space == -1)
+                        space = value.indexOf('\t');
+                    if (space > 0) {
+                        value = value.substring(0, space).toLowerCase();
+                        variables.put(value, variable);
+                    }
+                }
+            }
+
+            i++;
+            if (i<allLines.size()) {
+                prevLine = line;
+                line = allLines.get(i);
+            }
+        }
+    }
+
+    public void replaceVariables() {
+        int i = 0;
+        int nbReplacement = 0;
+        String line = allLines.get(i);
+        while(i < allLines.size()) {
+            int hash = line.indexOf('#');
+            int dollar = line.indexOf('$');
+            int comma = line.indexOf(';');
+            if (dollar>0 && (comma == -1 || dollar<comma)) {
+                // not immediate value
+                if(hash!=dollar-1) {
+                    // it should be an address
+                    // search it in the variables
+                    String value = line.substring(dollar).toLowerCase();
+                    int space = value.indexOf(' ');
+                    if (space == -1)
+                        space = value.indexOf('\t');
+                    if (space > 0) {
+                        value = value.substring(0, space);
+                    }
+                    String variable = variables.get(value);
+
+                    if(variable != null) {
+                        // replace it in the line
+                        String newLine = line.substring(0, dollar);
+                        newLine += ' ' + variable;
+                        if (space>0) {
+                            newLine += line.substring(space+dollar);
+                        }
+
+                        System.err.println("line number: "+i);
+                        System.err.println("old line: "+line);
+                        System.err.println("new line: "+newLine);
+                        allLines.remove(i);
+                        allLines.add(i, newLine);
+
+                        nbReplacement++;
+                    }
+                }
+            }
+            i++;
+            if(i< allLines.size()) {
+                line = allLines.get(i);
+            }
+        }
+
+        System.err.println("*****");
+        System.err.println("*****");
+        System.err.println(nbReplacement);
+        System.err.println("*****");
+        System.err.println("*****");
+    }
+
+    public void writeToFileAfterVariablesReplacement(String newFileName) throws IOException {
+        try (PrintWriter printWriter = new PrintWriter(new FileWriter(newFileName))) {
+            for(String line : allLines) {
+                printWriter.println(line);
+            }
+        }
     }
 }
